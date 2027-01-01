@@ -89,6 +89,11 @@ Apply these rules to any change touching `templates/index.html`:
 - **Dynamic content:** If JS updates visible content in response to user input, announce the change via an `aria-live="polite"` region.
 - **New images or icons:** Always provide alt text or `aria-label`; use `aria-hidden="true"` only if the surrounding text already conveys the meaning.
 
+## Git branches
+
+- Check the current branch before every commit. Use an existing task branch or create one if needed.
+- Commit directly to `main` only when the user explicitly requests it for the current task. This rule applies to all agents and worktrees.
+
 ## Multiple agents and Git worktrees
 
 - Keep small, straightforward changes with a single agent.
