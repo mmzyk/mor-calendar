@@ -9,7 +9,7 @@ from .models import Practice
 from .parsing import parse_time_range
 from .settings import TEAM_NAME, TEAM_TIMEZONE
 
-_EASTERN = ZoneInfo(TEAM_TIMEZONE)
+_TEAM_ZONE = ZoneInfo(TEAM_TIMEZONE)
 
 
 def _slug(text: str) -> str:
@@ -19,7 +19,7 @@ def _slug(text: str) -> str:
 def build_ics(events: list[Practice], group: str = "") -> bytes:
     """Build an iCalendar feed from parsed practice events.
 
-    Times are emitted in UTC (converted from Eastern per-date, so DST is
+    Times are emitted in UTC (converted from team time per-date, so DST is
     handled correctly). Events whose time string can't be parsed become
     all-day events rather than being dropped. When ``group`` is given, its
     name is appended to the calendar title so a single-group subscription
@@ -50,8 +50,8 @@ def build_ics(events: list[Practice], group: str = "") -> bytes:
         parsed = parse_time_range(ev["time"])
         if parsed:
             start_t, end_t = parsed
-            vevent.add("dtstart", datetime.combine(ev["date"], start_t, tzinfo=_EASTERN).astimezone(timezone.utc))
-            vevent.add("dtend", datetime.combine(ev["date"], end_t, tzinfo=_EASTERN).astimezone(timezone.utc))
+            vevent.add("dtstart", datetime.combine(ev["date"], start_t, tzinfo=_TEAM_ZONE).astimezone(timezone.utc))
+            vevent.add("dtend", datetime.combine(ev["date"], end_t, tzinfo=_TEAM_ZONE).astimezone(timezone.utc))
         else:
             vevent.add("dtstart", ev["date"])
             vevent.add("dtend", ev["date"] + timedelta(days=1))

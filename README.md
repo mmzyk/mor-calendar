@@ -9,7 +9,7 @@ exactly when practice is — today, tomorrow, or any date they choose.
 ## Requirements
 
 - **Python 3.10+**
-- **Flask** (`pip install -r requirements.txt`)
+- Install dependencies with `python3 -m pip install -r requirements.txt`. Python 3.10 uses the `tomli` backport. Python 3.11+ includes `tomllib`.
 - An internet connection (to fetch the live Google Sheet)
 
 ---
@@ -141,14 +141,46 @@ The page loads `static/js/initialize.js` in the head to set up analytics and app
 
 ## Configuration
 
-`mor_schedule/web_settings.py` contains web cache defaults, environment settings, navigation links and banner text. The CLI does not load this module.
+The app reads [config.toml](config.toml) from the project root once at startup. Precedence, highest first, is **command-line option → environment variable → selected TOML file → Python default**. Each setting is resolved independently. The checked-in file preserves the existing MOR defaults.
 
-`mor_schedule/settings.py` defines the sheet, team name, timezone and core training groups.
+Set `CONFIG_FILE` to select a different file. Relative paths resolve from the working directory. A selected file replaces the default file, so missing fields use Python defaults. A missing default file is allowed. An explicitly selected file must exist and be readable. Invalid TOML stops startup.
 
-```python
-SHEET_ID  = "1mudmCQkme9X2MFTCLCB2_sCmyJD6z8UqvmcdGcWGY7k"   # Google Sheet ID
-TEAM_NAME = "MOR North Raleigh Swim Team"                       # Displayed in header
+| TOML key | Environment variable | Accepted value |
+|---|---|---|
+| `team.name` | `TEAM_NAME` | Display name |
+| `team.sheet_id` | `SHEET_ID` | Google Sheet ID, without the URL |
+| `team.timezone` | `TEAM_TIMEZONE` | IANA timezone for web and calendar, default `America/New_York` |
+| `groups.core` | `CORE_GROUPS` | Ordered TOML string array or comma-separated environment value. An empty list or empty override clears the core groups. |
+| `cache.ttl_minutes` | `CACHE_TTL_MINUTES` | Web cache lifetime in minutes, default 5. Zero refreshes on every request. |
+| `cache.save_csv` | `SAVE_CSV` | Save raw web downloads, default false |
+| `banner.enabled` | `SHOW_BANNER` | Show the announcement, default false |
+| `banner.message` | `BANNER_TEXT` | Announcement text |
+| `navigation.team_website` | `TEAM_WEBSITE` | HTTP or HTTPS link |
+| `navigation.raleigh_url` | `RALEIGH_URL` | HTTP or HTTPS link |
+| `navigation.riverwood_url` | `RIVERWOOD_URL` | HTTP or HTTPS link |
+| `navigation.silverton_url` | `SILVERTON_URL` | HTTP or HTTPS link |
+| `display.date` | `DISPLAY_DATE` | ISO date or supported date string. Empty means today in the team timezone. |
+| `server.port` | `PORT` | Standalone server port, default 8080. The `--port` flag wins. |
+
+Use TOML booleans or environment values `true`/`false`, `yes`/`no`, or `1`/`0`. The CLI uses the shared team and group settings, local time and its own `--save-csv` flag. Web settings do not affect CLI downloads. Gunicorn manages its own listening port.
+
+For example, use a partial file for a local preview.
+
+```toml
+# preview.toml
+[banner]
+enabled = true
+message = "Saturday practice starts at 9 AM."
+
+[display]
+date = 2026-03-14
 ```
+
+```bash
+CONFIG_FILE=preview.toml BANNER_TEXT="Updated Saturday schedule" python3 web_app.py --port 9000
+```
+
+Restart the process after editing TOML or changing its launch environment. Deploy changes to a bundled file through the usual release process. An environment override requires no source commit. The existing `DISPLAY_DATE` override is read from the process environment on each request. There is no file watcher, remote configuration service or automatic `.env` loading.
 
 ---
 

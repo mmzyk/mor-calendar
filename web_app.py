@@ -16,14 +16,14 @@ from mor_schedule.parsing import parse_date
 from mor_schedule.queries import schedule_window, select_feed
 
 app = Flask(__name__)
-_EASTERN = ZoneInfo(TEAM_TIMEZONE)
+_TEAM_ZONE = ZoneInfo(TEAM_TIMEZONE)
 
 
 def _resolve_display_date() -> date:
     """Return the date to display, from $DISPLAY_DATE if set, else today."""
     raw = web_settings.display_date_override()
     if not raw:
-        return datetime.now(_EASTERN).date()
+        return datetime.now(_TEAM_ZONE).date()
     parsed = parse_date(raw)
     if parsed is None:
         raise ValueError(f"DISPLAY_DATE={raw!r} could not be parsed; use YYYY-MM-DD or MM/DD/YYYY")
@@ -40,7 +40,8 @@ def _load_display_schedule():
 def index():
     try:
         events, fetched_at, today = _load_display_schedule()
-        cache_updated_at = datetime.fromtimestamp(fetched_at, tz=_EASTERN).strftime("%-I:%M %p ET") if fetched_at else None
+        time_format = "%-I:%M %p ET" if TEAM_TIMEZONE == "America/New_York" else "%-I:%M %p %Z"
+        cache_updated_at = datetime.fromtimestamp(fetched_at, tz=_TEAM_ZONE).strftime(time_format) if fetched_at else None
     except RuntimeError as e:
         return f"<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><title>Error</title></head><body><pre>Error fetching schedule: {e}</pre></body></html>", 503
     except ValueError as e:
@@ -60,7 +61,7 @@ def index():
         show_banner=web_settings.SHOW_BANNER,
         banner_text=web_settings.BANNER_TEXT,
         today=today,
-        is_today=(today == datetime.now(_EASTERN).date()),
+        is_today=(today == datetime.now(_TEAM_ZONE).date()),
         all_groups=all_groups,
         first_day=days[0],
         upcoming=days[1:],
@@ -95,6 +96,6 @@ def schedule_ics():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="MOR Swim Schedule web server")
-    parser.add_argument("--port", type=int, default=web_settings.server_port(), help="Port to listen on (default: 8080 or $PORT)")
+    parser.add_argument("--port", type=int, help="Port to listen on (overrides PORT and server.port)")
     args = parser.parse_args()
-    app.run(host="0.0.0.0", port=args.port)
+    app.run(host="0.0.0.0", port=args.port if args.port is not None else web_settings.server_port())
