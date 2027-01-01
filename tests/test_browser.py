@@ -15,7 +15,9 @@ except ModuleNotFoundError as error:
     raise unittest.SkipTest("Install requirements-dev.txt to run browser tests") from error
 
 
-class TestScheduleBrowser(unittest.TestCase):
+class ScheduleBrowserCase(unittest.TestCase):
+    javascript_enabled = True
+
     @classmethod
     def setUpClass(cls):
         playwright = cls.enterClassContext(sync_playwright())
@@ -34,7 +36,9 @@ class TestScheduleBrowser(unittest.TestCase):
             route.fulfill(status=response.status_code, content_type=response.content_type, body=response.data)
 
     def setUp(self):
-        self.page = self.browser.new_page(color_scheme="light")
+        self.page = self.browser.new_page(
+            color_scheme="light", java_script_enabled=self.javascript_enabled
+        )
         self.addCleanup(self.page.close)
         self.page.set_default_timeout(5000)
         # No network access or writes to the host clipboard.
@@ -50,6 +54,8 @@ class TestScheduleBrowser(unittest.TestCase):
         """)
         self.page.goto("https://localhost/")
 
+
+class TestScheduleBrowser(ScheduleBrowserCase):
     def test_keyboard_theme_toggle_persists(self):
         self.page.locator("#theme-toggle").press("Enter")
         self.page.reload()
@@ -100,3 +106,27 @@ class TestScheduleBrowser(unittest.TestCase):
         self.page.locator("#show-no-practice").check()
         expect(message).to_be_hidden()
         expect(day.locator('[data-group="Senior 3"]')).to_be_visible()
+
+
+class TestWithoutJavaScript(ScheduleBrowserCase):
+    javascript_enabled = False
+
+    def test_schedule_and_calendar_remain_accessible(self):
+        today = self.page.locator("#section-today")
+        for text in ("Senior Elite", "5-6am", "3-4pm", "Meet"):
+            expect(today.get_by_text(text, exact=True)).to_be_visible()
+
+        upcoming = self.page.locator("#section-upcoming")
+        expect(upcoming.locator("li")).to_have_count(7)
+        expect(upcoming.get_by_text("Clinic: 10-11am")).to_be_visible()
+        upcoming.locator("summary").press("Enter")
+        expect(upcoming.locator("ul")).to_be_hidden()
+        upcoming.locator("summary").press("Enter")
+        expect(upcoming.locator("ul")).to_be_visible()
+
+        expect(self.page.locator("#ics-url-all")).to_have_text("https://localhost/schedule.ics")
+        self.page.locator("#section-calendar details summary").first.click()
+        expect(self.page.locator('a[href="webcal://localhost/schedule.ics?group=Senior+Elite"]')).to_be_visible()
+
+        for selector in (".filter-bar", "#theme-toggle", ".copy-btn", ".no-practice-row"):
+            expect(self.page.locator(f"{selector}:visible")).to_have_count(0)
