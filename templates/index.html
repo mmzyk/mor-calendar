@@ -225,10 +225,10 @@
     <h2 id="schedule" class="sr-only" tabindex="-1">Today's schedule</h2>
     <details id="section-today" class="section-toggle" open>
     <summary><span class="section-title"><span aria-hidden="true">📅</span> {{ today.strftime('%A, %B %d, %Y') }}{% if is_today %} (Today){% endif %}</span></summary>
-    {% if today_grouped %}
-      {% for g in today_grouped %}
-        <dl class="session"{% if g.group and g.group.lower() != 'all swimmers' %} data-group="{{ g.group }}"{% endif %}>
-          {% if g.group and g.group.lower() != 'all swimmers' %}
+    {% if first_day.grouped %}
+      {% for g in first_day.grouped %}
+        <dl class="session"{% if g.named %} data-group="{{ g.group }}"{% endif %}>
+          {% if g.named %}
           <div><dt><span aria-hidden="true">👥</span> Group</dt><dd>{{ g.group }}</dd></div>
           {% endif %}
           {% for ev in g.sessions %}
@@ -239,14 +239,11 @@
           {% endfor %}
         </dl>
       {% endfor %}
-      {% set active_today = today_grouped | map(attribute='group') | list %}
-      {% for group in all_groups %}
-        {% if group not in active_today %}
+      {% for group in first_day.absent_groups %}
         <dl class="session no-practice-row" data-group="{{ group }}" style="display:none">
           <div><dt><span aria-hidden="true">👥</span> Group</dt><dd>{{ group }}</dd></div>
           <div><dd class="no-practice"><span aria-hidden="true">🚫</span> No practice</dd></div>
         </dl>
-        {% endif %}
       {% endfor %}
     {% else %}
       <p class="no-practice">No practice scheduled for this day.</p>
@@ -264,16 +261,13 @@
         {% if day.grouped %}
           <div class="upcoming-day">
             {% for g in day.grouped %}
-            <div{% if g.group and g.group.lower() != 'all swimmers' %} data-group="{{ g.group }}"{% endif %}>
-              {%- if g.group and g.group.lower() != 'all swimmers' %}{{ g.group }}: {% endif %}
+            <div{% if g.named %} data-group="{{ g.group }}"{% endif %}>
+              {%- if g.named %}{{ g.group }}: {% endif %}
               {%- for ev in g.sessions %}{{ ev.time }}{% if not loop.last %}, {% endif %}{% endfor %}
             </div>
             {% endfor %}
-            {% set active_day = day.grouped | map(attribute='group') | list %}
-            {% for group in all_groups %}
-              {% if group not in active_day %}
+            {% for group in day.absent_groups %}
             <div class="no-practice-row no-practice" data-group="{{ group }}" style="display:none">{{ group }}: No practice</div>
-              {% endif %}
             {% endfor %}
             <div class="no-practice" style="display:none">No practice</div>
           </div>

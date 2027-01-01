@@ -21,7 +21,7 @@ exactly when practice is — today, tomorrow, or any date they choose.
 python web_app.py
 python web_app.py --port 9000  # custom port (default: 8080)
 ```
-Opens a page at `http://localhost:8080` showing today's practice schedule and a 7-day summary. The schedule is cached in memory between Google Sheets fetches; the TTL defaults to 30 minutes and can be changed with the `CACHE_TTL_MINUTES` environment variable.
+Opens a page at `http://localhost:8080` showing today's practice schedule and a 7-day summary. The schedule is cached in memory between Google Sheets fetches; the TTL defaults to 5 minutes and can be changed with the `CACHE_TTL_MINUTES` environment variable.
 
 ### Interactive CLI (recommended for date lookups)
 ```bash
@@ -123,9 +123,18 @@ This file is excluded from version control.
 
 ---
 
+## Schedule architecture
+
+- `mor_schedule/source.py` downloads CSV and caches parsed events with their fetch timestamp. The web app uses a five-minute cache by default. Direct calls to the loader default to 30 minutes. The CLI downloads once per run.
+- `mor_schedule/parser.py` reads the weekly grid into the practice dictionaries defined in `models.py`. `parsing.py` handles user input and time ranges.
+- `mor_schedule/queries.py` selects and groups sessions. The CLI and web page share an eight-day window. Calendar subscriptions include the previous seven days and all future events.
+- `swim_schedule.py` handles terminal output and prompts. `web_app.py` handles HTTP requests and renders `templates/index.html`. `mor_schedule/ical.py` encodes calendar subscriptions.
+
+Run the offline regression suite with `python3 -m unittest discover tests`.
+
 ## Configuration
 
-At the top of `swim_schedule.py` you can change:
+In `mor_schedule/settings.py` you can change the sheet and team name. The same file defines the core training groups.
 
 ```python
 SHEET_ID  = "1mudmCQkme9X2MFTCLCB2_sCmyJD6z8UqvmcdGcWGY7k"   # Google Sheet ID

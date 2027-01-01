@@ -108,7 +108,7 @@ class TestScheduleIcsRoute(unittest.TestCase):
             events = _fixture_events()
         # Pin "today" before all fixture dates so no fixture event is stale.
         with patch.dict(os.environ, {"DISPLAY_DATE": "2026-01-01"}):
-            with patch("web_app.load_schedule", return_value=events):
+            with patch("web_app.load_snapshot", return_value=(events, 0)):
                 return self.client.get(path)
 
     def test_returns_valid_calendar_content_type(self):
@@ -221,7 +221,7 @@ class TestScheduleIcsRoute(unittest.TestCase):
         self.assertIn("2026-06-01", body)  # current events still present
 
     def test_fetch_failure_returns_503(self):
-        with patch("web_app.load_schedule", side_effect=RuntimeError("boom")):
+        with patch("web_app.load_snapshot", side_effect=RuntimeError("boom")):
             resp = self.client.get("/schedule.ics")
         self.assertEqual(resp.status_code, 503)
 
@@ -231,7 +231,7 @@ class TestIndexAdvertisesCalendarFeed(unittest.TestCase):
 
     def _get_index(self):
         from web_app import app
-        with patch("web_app.load_schedule", return_value=_fixture_events()):
+        with patch("web_app.load_snapshot", return_value=(_fixture_events(), 0)):
             with patch.dict(os.environ, {"DISPLAY_DATE": "2026-06-01"}):
                 return app.test_client().get("/")
 
@@ -289,7 +289,7 @@ class TestCollapsibleSections(unittest.TestCase):
 
     def _get_index(self):
         from web_app import app
-        with patch("web_app.load_schedule", return_value=_fixture_events()):
+        with patch("web_app.load_snapshot", return_value=(_fixture_events(), 0)):
             with patch.dict(os.environ, {"DISPLAY_DATE": "2026-06-01"}):
                 return app.test_client().get("/")
 
@@ -343,7 +343,7 @@ class TestLandmarksAndBanner(unittest.TestCase):
     def _get(self, show_banner=True):
         import web_app
         from web_app import app
-        with patch("web_app.load_schedule", return_value=_fixture_events()):
+        with patch("web_app.load_snapshot", return_value=(_fixture_events(), 0)):
             with patch.dict(os.environ, {"DISPLAY_DATE": "2026-06-01"}):
                 with patch.object(web_app, "_SHOW_BANNER", show_banner):
                     return app.test_client().get("/")
