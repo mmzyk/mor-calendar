@@ -21,35 +21,45 @@ python web_app.py --port 9000  # custom port
 DISPLAY_DATE=2026-06-01 python web_app.py  # pin to a specific date
 ```
 
-Run tests:
+## Codex Cloud and CI
+
+Use Python 3.13 (see `runtime.txt`). Set the cloud environment's install
+command to the same command GitHub Actions runs from the repository root:
+
 ```bash
-python3 -m pytest tests/ -v
-# or without pytest:
-python3 -m unittest discover tests
+bash scripts/setup-cloud.sh
 ```
 
-Run a single test class or method:
+Run setup with network access for pip, Chromium and Linux system packages.
+It installs `requirements-dev.txt` into the active Python environment.
+For local development, see the installation instructions in `README.md`.
+
+Run the full suite before handing off changes for review:
+
 ```bash
-python3 -m pytest tests/test_parser.py::TestParseSchedule -v
-python3 -m pytest tests/test_parser.py::TestParseSchedule::test_basic_single_event -v
+python3 -m unittest discover tests -v
 ```
 
-Install dependencies:
+Tests use fixtures and mocks. They need no Google credentials, live sheet
+or running Flask server. Check for skipped browser tests if Playwright
+is missing. GitHub Actions runs the suite on pull requests and pushes to
+`main`. To focus on a single area, run:
+
 ```bash
-pip install -r requirements.txt  # flask
+python3 -m unittest tests.test_parser.TestParseSchedule
+python3 -m unittest tests.test_browser
 ```
 
 ## Architecture
 
-Core logic lives in `swim_schedule.py`. `web_app.py` is a thin Flask layer that imports from it. The app fetches a public Google Sheet as CSV and parses it to display swim practice schedules.
+`swim_schedule.py` is the CLI and `web_app.py` serves Flask routes.
+Both use the shared `mor_schedule` package. Browser assets live in `static/`.
 
 ### Data flow
 
-1. `fetch_sheet_as_csv()` — downloads the Google Sheet via CSV export URL, always saves the raw CSV to `schedule_cache.csv` on disk, returns raw rows as `list[list[str]]`. Raises `RuntimeError` on network/HTTP failure.
-2. `load_schedule(max_age_minutes=30)` — in-memory cache over `fetch_sheet_as_csv`; used by the web server to avoid fetching on every request.
-3. `parse_schedule()` — converts the grid-format CSV into flat event dicts with keys: `date`, `date_raw`, `day_of_week`, `group`, `time`, `location`, `notes`
-4. `get_practices_for_date()` — filters events by date
-5. `format_practice()` / `print_day_result()` — CLI display formatting; `web_app.py` uses `templates/index.html` instead
+1. `source.py` fetches the public Google Sheet as CSV and caches the parsed schedule in memory for 30 minutes by default. Disk CSV output is optional.
+2. `parser.py` converts the grid into `Practice` dictionaries defined in `models.py`.
+3. `queries.py` filters practices for display. The web app renders `templates/index.html` and uses `ical.py` for calendar feeds.
 
 ### Sheet format (critical to understand)
 
@@ -68,11 +78,10 @@ The sheet spans multiple years. `_parse_day_cell()` resolves the correct year fo
 
 ### Configuration
 
-At the top of `swim_schedule.py`:
-```python
-SHEET_ID  = "1mudmCQkme9X2MFTCLCB2_sCmyJD6z8UqvmcdGcWGY7k"
-TEAM_NAME = "MOR North Raleigh Swim Team"
-```
+Settings are resolved at startup. Command-line options take precedence
+over environment variables, then `config.toml`, then Python defaults.
+See `mor_schedule/config.py` for validation, `settings.py` for shared
+team settings and `web_settings.py` for web options.
 
 ### Tests
 
