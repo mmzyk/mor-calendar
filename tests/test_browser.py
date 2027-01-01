@@ -28,12 +28,18 @@ class TestScheduleBrowser(unittest.TestCase):
             raise AssertionError(response.status)
         cls.html = response.text
 
+    def serve_static(self, route):
+        path = route.request.url.removeprefix("https://localhost")
+        with web_app.app.test_client().get(path) as response:
+            route.fulfill(status=response.status_code, content_type=response.content_type, body=response.data)
+
     def setUp(self):
         self.page = self.browser.new_page(color_scheme="light")
         self.addCleanup(self.page.close)
         self.page.set_default_timeout(5000)
         # No network access or writes to the host clipboard.
         self.page.route("**/*", lambda route: route.abort())
+        self.page.route("https://localhost/static/**", self.serve_static)
         self.page.route("https://localhost/", lambda route: route.fulfill(
             content_type="text/html; charset=utf-8", body=self.html
         ))
@@ -77,3 +83,20 @@ class TestScheduleBrowser(unittest.TestCase):
         self.page.locator('[data-copy-target="ics-url-all"]').click()
         expect(self.page.locator("#copy-status")).to_have_text("Copied to clipboard")
         self.assertEqual(self.page.evaluate("window.copied"), "https://localhost/schedule.ics")
+
+    def test_stylesheet_and_initial_theme(self):
+        expect(self.page.locator("body")).to_have_css("max-width", "640px")
+        self.page.evaluate("localStorage.setItem('mor-theme', 'dark')")
+        self.page.route("https://localhost/static/js/schedule.js", lambda route: route.abort())
+        self.page.reload()
+        expect(self.page.locator("html")).to_have_attribute("data-theme", "dark")
+
+    def test_upcoming_empty_message_tracks_group_selection(self):
+        day = self.page.locator(".upcoming-day").last
+        message = day.locator(".no-practice:not([data-group])")
+        expect(message).to_be_hidden()
+        self.page.locator('.group-filter[data-group="Clinic"]').uncheck()
+        expect(message).to_be_visible()
+        self.page.locator("#show-no-practice").check()
+        expect(message).to_be_hidden()
+        expect(day.locator('[data-group="Senior 3"]')).to_be_visible()

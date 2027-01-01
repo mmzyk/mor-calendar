@@ -137,6 +137,8 @@ This file is excluded from version control.
 - `mor_schedule/queries.py` selects and groups sessions. The CLI and web page share an eight-day window. Calendar subscriptions include the previous seven days and all future events.
 - `swim_schedule.py` handles terminal output and prompts. `web_app.py` handles HTTP requests and renders `templates/index.html`. `mor_schedule/ical.py` encodes calendar subscriptions.
 
+The page loads `static/js/initialize.js` in the head to set up analytics and apply the saved theme before rendering. Styles live in `static/css/schedule.css`. The script at `static/js/schedule.js` runs after the markup and handles filtering, preferences and calendar copying.
+
 ## Configuration
 
 `mor_schedule/web_settings.py` contains web cache defaults, environment settings, navigation links and banner text. The CLI does not load this module.

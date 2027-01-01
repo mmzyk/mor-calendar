@@ -12,6 +12,16 @@ from mor_schedule.parser import parse_schedule
 from tests.fixtures import GRID, TODAY, fixture_events
 
 
+def linked_asset(html, path):
+    """Inspect the resource the rendered page links to, using Flask's static route."""
+    if f'"{path}"' not in html:
+        raise AssertionError(f"Page did not reference {path}")
+    with web_app.app.test_client().get(path) as response:
+        if response.status_code != 200:
+            raise AssertionError(f"{path} returned {response.status_code}")
+        return response.get_data(as_text=True)
+
+
 class TestResolveDisplayDate(unittest.TestCase):
 
     def _call(self):
@@ -242,11 +252,13 @@ class TestCollapsibleSections(unittest.TestCase):
 
     def test_js_persists_section_open_state_via_toggle_event(self):
         body = self._get_index().get_data(as_text=True)
+        body = linked_asset(body, "/static/js/schedule.js")
         self.assertIn("section-toggle", body)
         self.assertIn("addEventListener('toggle'", body)
 
     def test_section_toggle_marker_is_placed_at_end_of_header_line(self):
         body = self._get_index().get_data(as_text=True)
+        body = linked_asset(body, "/static/css/schedule.css")
         # The default <summary> marker renders before block content, pushing
         # it above the heading. Suppressing it and laying the header out as
         # a flex row (marker as a trailing ::after) puts the marker at the
@@ -289,6 +301,7 @@ class TestLandmarksAndBanner(unittest.TestCase):
     def test_copy_button_meets_minimum_target_size(self):
         import re
         body = self._get().get_data(as_text=True)
+        body = linked_asset(body, "/static/css/schedule.css")
         css = re.search(r"\.copy-btn\s*\{[^}]*\}", body).group(0)
         self.assertIn("min-height", css)
         self.assertIn("min-width", css)
