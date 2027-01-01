@@ -1,5 +1,7 @@
 SHEET_ID = "1mudmCQkme9X2MFTCLCB2_sCmyJD6z8UqvmcdGcWGY7k"
-SHEET_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/export?format=csv&id={SHEET_ID}"
+SHEET_PAGE_URL = f"https://docs.google.com/spreadsheets/d/{SHEET_ID}"
+SHEET_URL = f"{SHEET_PAGE_URL}/export?format=csv&id={SHEET_ID}"
+TEAM_TIMEZONE = "America/New_York"
 TEAM_NAME = "MOR North Raleigh Swim Team"
 
 # The year-round training groups. These are always listed in the group box —

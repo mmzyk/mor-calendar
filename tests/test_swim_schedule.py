@@ -68,3 +68,14 @@ class TestCLI(unittest.TestCase):
 
     def test_empty_sheet(self):
         self.assert_cli_error([], [], "No practice data")
+
+    def test_no_upcoming_groups(self):
+        rows = [["March 2026"], ["March 9-15", "Mon. 3/9"], ["AG 4", "5-6am"]]
+        _, output = self.run_cli([], rows, answers=[""])
+        self.assertIn("No upcoming practices found in the next 7 days.", output)
+
+    def test_upcoming_shared_session_has_no_group_label(self):
+        rows = [["March 2026"], ["March 9-15", "Tues. 3/10"], ["All Swimmers", "Meet"]]
+        _, output = self.run_cli([], rows, answers=[""])
+        self.assertIn("    Meet\n", output)
+        self.assertNotIn("All Swimmers", output)

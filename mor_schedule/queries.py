@@ -1,5 +1,5 @@
 """Schedule selection and grouping shared by all interfaces."""
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -11,30 +11,16 @@ def get_practices_for_date(events: list[Practice], target: date) -> list[Practic
     return [e for e in events if e["date"] == target]
 
 
-def get_all_groups(events: list[Practice]) -> list[str]:
-    """Return unique named group names in first-appearance order."""
-    seen: set[str] = set()
-    groups = []
-    for ev in events:
-        g = ev["group"]
-        if _is_named_group(g) and g not in seen:
-            seen.add(g)
-            groups.append(g)
-    return groups
+def get_all_groups(events: Iterable[Practice]) -> list[str]:
+    """Return unique named groups in first-appearance order."""
+    names = (event["group"] for event in events)
+    return list(dict.fromkeys(name for name in names if _is_named_group(name)))
 
 
-def get_groups_for_dates(events: list[Practice], dates: "list[date]") -> list[str]:
-    """Return unique named group names that have a practice on any of the given dates, in first-appearance order."""
+def get_groups_for_dates(events: list[Practice], dates: list[date]) -> list[str]:
+    """Filter first so earlier weeks cannot influence the order."""
     date_set = set(dates)
-    seen: set[str] = set()
-    groups = []
-    for ev in events:
-        if ev["date"] in date_set:
-            g = ev["group"]
-            if _is_named_group(g) and g not in seen:
-                seen.add(g)
-                groups.append(g)
-    return groups
+    return get_all_groups(event for event in events if event["date"] in date_set)
 
 
 def get_display_groups(events: list[Practice], dates: "list[date]") -> list[str]:

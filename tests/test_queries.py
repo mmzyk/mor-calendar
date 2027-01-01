@@ -218,3 +218,13 @@ class TestQueries(unittest.TestCase):
     def test_unknown_feed_group(self):
         events = parse_schedule(GRID)
         self.assertEqual(select_feed(events, TODAY, "missing"), ([], ""))
+
+
+class TestWindowOrder(unittest.TestCase):
+    def test_outside_occurrence_does_not_set_order(self):
+        events = [
+            {"group": "Clinic", "date": date(2026, 3, 1)},
+            {"group": "Masters", "date": TODAY},
+            {"group": "Clinic", "date": TODAY},
+        ]
+        self.assertEqual(get_groups_for_dates(events, [TODAY]), ["Masters", "Clinic"])

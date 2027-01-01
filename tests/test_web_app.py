@@ -264,7 +264,7 @@ class TestLandmarksAndBanner(unittest.TestCase):
         from web_app import app
         with patch("web_app.load_snapshot", return_value=(fixture_events(), 0)):
             with patch.dict(os.environ, {"DISPLAY_DATE": "2026-06-01"}):
-                with patch.object(web_app, "_SHOW_BANNER", show_banner):
+                with patch.object(web_app.web_settings, "SHOW_BANNER", show_banner):
                     return app.test_client().get("/")
 
     def test_top_of_page_is_in_a_header_landmark(self):
@@ -363,3 +363,12 @@ class TestSheetRoutes(unittest.TestCase):
                 response = client.get(path)
                 self.assertEqual((response.status_code, response.mimetype), (503, mime))
                 self.assertIn("Error fetching schedule: offline", response.text)
+
+
+class TestStandaloneServer(unittest.TestCase):
+    def test_command_line_port_overrides_environment(self):
+        import runpy
+        with patch.dict(os.environ, PORT="9000"), patch("sys.argv", ["web_app.py", "--port", "9001"]), \
+                patch("flask.Flask.run") as run:
+            runpy.run_module("web_app", run_name="__main__")
+        run.assert_called_once_with(host="0.0.0.0", port=9001)

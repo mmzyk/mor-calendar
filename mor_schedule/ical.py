@@ -7,9 +7,9 @@ from icalendar import Calendar, Event as IcsEvent
 
 from .models import Practice
 from .parsing import parse_time_range
-from .settings import TEAM_NAME
+from .settings import TEAM_NAME, TEAM_TIMEZONE
 
-_EASTERN = ZoneInfo("America/New_York")
+_EASTERN = ZoneInfo(TEAM_TIMEZONE)
 
 
 def _slug(text: str) -> str:
@@ -37,7 +37,7 @@ def build_ics(events: list[Practice], group: str = "") -> bytes:
     # Emit both to maximize the chance the name is displayed.
     cal.add("name", calname)
     cal.add("x-wr-calname", calname)
-    cal.add("x-wr-timezone", "America/New_York")
+    cal.add("x-wr-timezone", TEAM_TIMEZONE)
 
     for ev in events:
         vevent = IcsEvent()

@@ -139,7 +139,9 @@ This file is excluded from version control.
 
 ## Configuration
 
-In `mor_schedule/settings.py` you can change the sheet and team name. The same file defines the core training groups.
+`mor_schedule/web_settings.py` contains web cache defaults, environment settings, navigation links and banner text. The CLI does not load this module.
+
+`mor_schedule/settings.py` defines the sheet, team name, timezone and core training groups.
 
 ```python
 SHEET_ID  = "1mudmCQkme9X2MFTCLCB2_sCmyJD6z8UqvmcdGcWGY7k"   # Google Sheet ID
