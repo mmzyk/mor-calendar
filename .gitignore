@@ -3,3 +3,7 @@ __pycache__/
 schedule_cache.csv
 claude_sessions/
 .DS_Store
+
+.coverage
+.coverage.*
+htmlcov/

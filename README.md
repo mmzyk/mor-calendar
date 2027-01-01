@@ -90,19 +90,26 @@ Railway injects a `PORT` environment variable automatically; the app reads it at
 
 ## Running the tests
 
-The test suite uses Python's built-in `unittest` module. No internet connection required (network calls are mocked).
+Install the development dependencies and headless Chromium once in your Python environment.
 
 ```bash
-python3 -m pytest tests/ -v
+python3 -m pip install -r requirements-dev.txt
+python3 -m playwright install chromium --only-shell
 ```
 
-Or without pytest:
+Run the full suite, including browser tests, with Python statement and branch coverage.
 
 ```bash
-python3 -m unittest discover tests
+python3 -m coverage run -m unittest discover tests -v
+python3 -m coverage report
+python3 -m coverage html
 ```
 
-Tests cover date parsing, CSV row parsing, schedule filtering, output formatting, and network error handling (using mocks — no internet connection required).
+Open `htmlcov/index.html` for per-file results. The combined percentage counts executed statements and branch paths in the Python application. Browser tests exercise the rendered HTML and JavaScript separately. They use isolated Chromium pages, mocked sheet data and a simulated clipboard. No live server or internet connection is needed after installation.
+
+For a quick run without coverage, use `python3 -m unittest discover tests`. If Playwright is absent, unittest reports the browser module as skipped. With Playwright installed, missing Chromium is a test failure.
+
+Test files follow the application modules. For example, run `python3 -m unittest tests.test_parser.TestParseSchedule` for the grid parser or `python3 -m unittest tests.test_browser` for Chromium alone.
 
 ---
 
@@ -129,8 +136,6 @@ This file is excluded from version control.
 - `mor_schedule/parser.py` reads the weekly grid into the practice dictionaries defined in `models.py`. `parsing.py` handles user input and time ranges.
 - `mor_schedule/queries.py` selects and groups sessions. The CLI and web page share an eight-day window. Calendar subscriptions include the previous seven days and all future events.
 - `swim_schedule.py` handles terminal output and prompts. `web_app.py` handles HTTP requests and renders `templates/index.html`. `mor_schedule/ical.py` encodes calendar subscriptions.
-
-Run the offline regression suite with `python3 -m unittest discover tests`.
 
 ## Configuration
 

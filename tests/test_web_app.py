@@ -1,9 +1,15 @@
 """Tests for web_app.py"""
 import os
 import unittest
-from datetime import date, datetime, time
+from datetime import date, datetime, timezone
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
+
+from icalendar import Calendar
+
+import web_app
+from mor_schedule.parser import parse_schedule
+from tests.fixtures import GRID, TODAY, fixture_events
 
 
 class TestResolveDisplayDate(unittest.TestCase):
@@ -34,69 +40,6 @@ class TestResolveDisplayDate(unittest.TestCase):
                 self._call()
 
 
-class TestParseTimeRange(unittest.TestCase):
-    """swim_schedule.parse_time_range turns sheet time strings into (start, end) times."""
-
-    def _parse(self, text):
-        from swim_schedule import parse_time_range
-        return parse_time_range(text)
-
-    def test_basic_am_range(self):
-        self.assertEqual(self._parse("5:00-6:30am RAV"), (time(5, 0), time(6, 30)))
-
-    def test_basic_pm_range_with_trailing_text(self):
-        self.assertEqual(self._parse("3:30-5:30pm OPT +wts"), (time(15, 30), time(17, 30)))
-
-    def test_uppercase_meridiem(self):
-        self.assertEqual(self._parse("5:00-6:30PM GWC"), (time(17, 0), time(18, 30)))
-
-    def test_abbreviated_meridiems_hour_only(self):
-        # "10a-12p RAV SAT!" style used for Saturday practices
-        self.assertEqual(self._parse("10a-12p RAV SAT!"), (time(10, 0), time(12, 0)))
-
-    def test_hour_only_single_trailing_meridiem(self):
-        self.assertEqual(self._parse("1-3p GWC SAT!"), (time(13, 0), time(15, 0)))
-
-    def test_start_meridiem_inferred_from_end(self):
-        self.assertEqual(self._parse("6:45-8:30pm GWC"), (time(18, 45), time(20, 30)))
-
-    def test_start_flips_meridiem_when_range_would_be_backwards(self):
-        # 11:00pm-1:00pm is invalid, so start must be 11:00am
-        self.assertEqual(self._parse("11:00-1:00pm GWC"), (time(11, 0), time(13, 0)))
-
-    def test_range_embedded_in_longer_text(self):
-        self.assertEqual(self._parse("8:00-10:00am GWC / Qualifier"), (time(8, 0), time(10, 0)))
-
-    def test_no_time_returns_none(self):
-        self.assertIsNone(self._parse("Qualifier Meet"))
-
-    def test_empty_string_returns_none(self):
-        self.assertIsNone(self._parse(""))
-
-    def test_no_meridiem_at_all_returns_none(self):
-        # Ambiguous without am/pm anywhere — caller falls back to all-day
-        self.assertIsNone(self._parse("3:30-5:30 OPT"))
-
-
-def _fixture_events():
-    """Minimal parsed-event dicts matching parse_schedule() output shape."""
-    def ev(d, group, time_str):
-        return {
-            "date": d,
-            "date_raw": d.strftime("%m/%d/%Y").lstrip("0").replace("/0", "/"),
-            "day_of_week": d.strftime("%A"),
-            "group": group,
-            "time": time_str,
-            "location": "",
-            "notes": "",
-        }
-    return [
-        ev(date(2026, 6, 1), "Senior Elite", "3:30-5:30pm OPT +wts"),   # EDT (UTC-4)
-        ev(date(2026, 1, 15), "AG 4", "5:00-6:30am GWC"),               # EST (UTC-5)
-        ev(date(2026, 6, 2), "Senior 1", "Qualifier Meet"),             # unparseable -> all-day
-    ]
-
-
 class TestScheduleIcsRoute(unittest.TestCase):
 
     def setUp(self):
@@ -105,7 +48,7 @@ class TestScheduleIcsRoute(unittest.TestCase):
 
     def _get(self, path="/schedule.ics", events=None):
         if events is None:
-            events = _fixture_events()
+            events = fixture_events()
         # Pin "today" before all fixture dates so no fixture event is stale.
         with patch.dict(os.environ, {"DISPLAY_DATE": "2026-01-01"}):
             with patch("web_app.load_snapshot", return_value=(events, 0)):
@@ -120,32 +63,10 @@ class TestScheduleIcsRoute(unittest.TestCase):
         self.assertIn("END:VCALENDAR", body)
 
     def test_output_round_trips_through_icalendar_parser(self):
-        from icalendar import Calendar
         resp = self._get()
         cal = Calendar.from_ical(resp.get_data(as_text=True))
         vevents = [c for c in cal.walk("VEVENT")]
         self.assertEqual(len(vevents), 3)
-
-    def test_timed_event_converts_edt_to_utc(self):
-        # 3:30pm Eastern on June 1 is EDT (UTC-4) -> 19:30Z
-        body = self._get().get_data(as_text=True)
-        self.assertIn("DTSTART:20260601T193000Z", body)
-        self.assertIn("DTEND:20260601T213000Z", body)
-
-    def test_timed_event_converts_est_to_utc(self):
-        # 5:00am Eastern on Jan 15 is EST (UTC-5) -> 10:00Z
-        body = self._get().get_data(as_text=True)
-        self.assertIn("DTSTART:20260115T100000Z", body)
-        self.assertIn("DTEND:20260115T113000Z", body)
-
-    def test_unparseable_time_becomes_all_day_event(self):
-        body = self._get().get_data(as_text=True)
-        self.assertIn("DTSTART;VALUE=DATE:20260602", body)
-
-    def test_summary_includes_group_and_time_text(self):
-        body = self._get().get_data(as_text=True)
-        self.assertIn("Senior Elite", body)
-        self.assertIn("3:30-5:30pm OPT +wts", body)
 
     def test_group_filter_is_case_insensitive(self):
         body = self._get("/schedule.ics?group=senior+elite").get_data(as_text=True)
@@ -159,7 +80,6 @@ class TestScheduleIcsRoute(unittest.TestCase):
         self.assertNotIn("BEGIN:VEVENT", resp.get_data(as_text=True))
 
     def _calname(self, path="/schedule.ics"):
-        from icalendar import Calendar
         cal = Calendar.from_ical(self._get(path).get_data(as_text=True))
         return str(cal.get("x-wr-calname"))
 
@@ -183,7 +103,6 @@ class TestScheduleIcsRoute(unittest.TestCase):
 
     def _name(self, path="/schedule.ics"):
         # RFC 7986 NAME property, preferred by newer calendar clients.
-        from icalendar import Calendar
         cal = Calendar.from_ical(self._get(path).get_data(as_text=True))
         return str(cal.get("name"))
 
@@ -216,7 +135,7 @@ class TestScheduleIcsRoute(unittest.TestCase):
             "location": "",
             "notes": "",
         }
-        body = self._get(events=_fixture_events() + [old]).get_data(as_text=True)
+        body = self._get(events=fixture_events() + [old]).get_data(as_text=True)
         self.assertNotIn("2024-01-05", body)
         self.assertIn("2026-06-01", body)  # current events still present
 
@@ -231,7 +150,7 @@ class TestIndexAdvertisesCalendarFeed(unittest.TestCase):
 
     def _get_index(self):
         from web_app import app
-        with patch("web_app.load_snapshot", return_value=(_fixture_events(), 0)):
+        with patch("web_app.load_snapshot", return_value=(fixture_events(), 0)):
             with patch.dict(os.environ, {"DISPLAY_DATE": "2026-06-01"}):
                 return app.test_client().get("/")
 
@@ -289,7 +208,7 @@ class TestCollapsibleSections(unittest.TestCase):
 
     def _get_index(self):
         from web_app import app
-        with patch("web_app.load_snapshot", return_value=(_fixture_events(), 0)):
+        with patch("web_app.load_snapshot", return_value=(fixture_events(), 0)):
             with patch.dict(os.environ, {"DISPLAY_DATE": "2026-06-01"}):
                 return app.test_client().get("/")
 
@@ -343,7 +262,7 @@ class TestLandmarksAndBanner(unittest.TestCase):
     def _get(self, show_banner=True):
         import web_app
         from web_app import app
-        with patch("web_app.load_snapshot", return_value=(_fixture_events(), 0)):
+        with patch("web_app.load_snapshot", return_value=(fixture_events(), 0)):
             with patch.dict(os.environ, {"DISPLAY_DATE": "2026-06-01"}):
                 with patch.object(web_app, "_SHOW_BANNER", show_banner):
                     return app.test_client().get("/")
@@ -375,5 +294,72 @@ class TestLandmarksAndBanner(unittest.TestCase):
         self.assertIn("min-width", css)
 
 
-if __name__ == "__main__":
-    unittest.main(verbosity=2)
+class TestSheetRoutes(unittest.TestCase):
+    def get(self, path):
+        events = parse_schedule(GRID)
+        with patch.dict(os.environ, DISPLAY_DATE=TODAY.isoformat()), \
+                patch.object(web_app, "load_snapshot", return_value=(events, 0)):
+            return web_app.app.test_client().get(path, headers={"X-Forwarded-Proto": "https,http"})
+
+    def test_page(self):
+        page = self.get("/").get_data(as_text=True)
+        self.assertIn('class="session no-practice-row" data-group="Senior 3"', page)
+
+    def test_shared_group_has_no_filter(self):
+        page = self.get("/").get_data(as_text=True)
+        self.assertIn('<dl class="session">', page)
+        self.assertNotIn('data-group="All Swimmers"', page)
+
+    def test_transient_group_window(self):
+        page = self.get("/").get_data(as_text=True)
+        self.assertIn('data-group="Clinic"', page)
+        self.assertNotIn('data-group="Later"', page)
+
+    def test_forwarded_scheme(self):
+        page = self.get("/").get_data(as_text=True)
+        self.assertIn("https://localhost/schedule.ics", page)
+
+    def test_feed(self):
+        response = self.get("/schedule.ics")
+        self.assertEqual(response.mimetype, "text/calendar")
+        self.assertIn("mor-swim-schedule.ics", response.headers["Content-Disposition"])
+
+    def test_feed_date_window(self):
+        response = self.get("/schedule.ics")
+        events = Calendar.from_ical(response.data).walk("VEVENT")
+        self.assertEqual(len(events), 6)
+
+    def test_feed_uid(self):
+        events = Calendar.from_ical(self.get("/schedule.ics").data).walk("VEVENT")
+        self.assertEqual(str(events[0]["uid"]), "2026-03-02-senior-elite-5-6am@mor-swim-schedule")
+
+    def test_feed_dst_transition(self):
+        events = Calendar.from_ical(self.get("/schedule.ics").data).walk("VEVENT")
+        self.assertEqual(events[0]["dtstart"].dt, datetime(2026, 3, 2, 10, tzinfo=timezone.utc))
+        self.assertEqual(events[1]["dtstart"].dt, datetime(2026, 3, 9, 9, tzinfo=timezone.utc))
+
+    def test_feed_all_day_date(self):
+        events = Calendar.from_ical(self.get("/schedule.ics").data).walk("VEVENT")
+        self.assertEqual(events[3]["dtstart"].dt, TODAY)
+
+    def test_feed_includes_future_sessions(self):
+        events = Calendar.from_ical(self.get("/schedule.ics").data).walk("VEVENT")
+        self.assertIn("Later", events[-1]["summary"])
+
+    def test_error_responses(self):
+        client = web_app.app.test_client()
+        for path, mime in [("/", "text/html"), ("/schedule.ics", "text/plain")]:
+            with patch.dict(os.environ, DISPLAY_DATE="invalid"), patch.object(web_app, "load_snapshot") as load:
+                load.return_value = ([], 0)
+                response = client.get(path)
+                self.assertEqual((response.status_code, response.mimetype), (500, mime))
+                self.assertIn("Configuration error", response.text)
+
+    def test_fetch_failure_precedes_invalid_date(self):
+        client = web_app.app.test_client()
+        for path, mime in [("/", "text/html"), ("/schedule.ics", "text/plain")]:
+            with patch.dict(os.environ, DISPLAY_DATE="invalid"), patch.object(web_app, "load_snapshot") as load:
+                load.side_effect = RuntimeError("offline")
+                response = client.get(path)
+                self.assertEqual((response.status_code, response.mimetype), (503, mime))
+                self.assertIn("Error fetching schedule: offline", response.text)

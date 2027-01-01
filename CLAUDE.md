@@ -30,8 +30,8 @@ python3 -m unittest discover tests
 
 Run a single test class or method:
 ```bash
-python3 -m pytest tests/test_swim_schedule.py::TestParseSchedule -v
-python3 -m pytest tests/test_swim_schedule.py::TestParseSchedule::test_basic_single_event -v
+python3 -m pytest tests/test_parser.py::TestParseSchedule -v
+python3 -m pytest tests/test_parser.py::TestParseSchedule::test_basic_single_event -v
 ```
 
 Install dependencies:

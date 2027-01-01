@@ -15,3 +15,22 @@ GRID = [
     ["Later", "", "1-2pm"],
 ]
 TODAY = date(2026, 3, 9)
+
+
+def fixture_events():
+    """Minimal parsed-event dicts matching parse_schedule() output shape."""
+    def ev(d, group, time_str):
+        return {
+            "date": d,
+            "date_raw": d.strftime("%m/%d/%Y").lstrip("0").replace("/0", "/"),
+            "day_of_week": d.strftime("%A"),
+            "group": group,
+            "time": time_str,
+            "location": "",
+            "notes": "",
+        }
+    return [
+        ev(date(2026, 6, 1), "Senior Elite", "3:30-5:30pm OPT +wts"),   # EDT (UTC-4)
+        ev(date(2026, 1, 15), "AG 4", "5:00-6:30am GWC"),               # EST (UTC-5)
+        ev(date(2026, 6, 2), "Senior 1", "Qualifier Meet"),             # unparseable -> all-day
+    ]
