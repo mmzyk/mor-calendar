@@ -89,6 +89,14 @@ Apply these rules to any change touching `templates/index.html`:
 - **Dynamic content:** If JS updates visible content in response to user input, announce the change via an `aria-live="polite"` region.
 - **New images or icons:** Always provide alt text or `aria-label`; use `aria-hidden="true"` only if the surrounding text already conveys the meaning.
 
+## Multiple agents and Git worktrees
+
+- Keep small, straightforward changes with a single agent.
+- Use multiple agents for independent tasks that can run in parallel.
+- Give each agent a separate Git worktree when agents edit code concurrently.
+- Review the integrated changes and run the test suite before declaring the work complete.
+- After successful integration, remove temporary worktrees created for the task once all changes are accounted for.
+
 ## Git Commit Style
 - Use Conventional Commits format: `type(scope): description`
 - Types: feat, fix, docs, chore, refactor, test
